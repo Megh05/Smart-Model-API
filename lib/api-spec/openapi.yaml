@@ -3,13 +3,19 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: AI-powered aluminium profile counting API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: scans
+    description: Profile counting scan operations
+  - name: configs
+    description: Detection configuration management
+  - name: stats
+    description: Statistics and analytics
 paths:
   /healthz:
     get:
@@ -24,6 +30,233 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /scans:
+    get:
+      operationId: listScans
+      tags: [scans]
+      summary: List all scans
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, processing, completed, failed]
+      responses:
+        "200":
+          description: List of scans
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Scan"
+    post:
+      operationId: createScan
+      tags: [scans]
+      summary: Create a new scan (upload image for counting)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScanInput"
+      responses:
+        "201":
+          description: Scan created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Scan"
+
+  /scans/{id}:
+    get:
+      operationId: getScan
+      tags: [scans]
+      summary: Get a scan by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Scan details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Scan"
+        "404":
+          description: Scan not found
+    delete:
+      operationId: deleteScan
+      tags: [scans]
+      summary: Delete a scan
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Scan deleted
+        "404":
+          description: Scan not found
+
+  /scans/{id}/analyze:
+    post:
+      operationId: analyzeScan
+      tags: [scans]
+      summary: Trigger AI analysis on a scan
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Analysis result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Scan"
+        "404":
+          description: Scan not found
+
+  /configs:
+    get:
+      operationId: listConfigs
+      tags: [configs]
+      summary: List detection configurations
+      responses:
+        "200":
+          description: List of configurations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DetectionConfig"
+    post:
+      operationId: createConfig
+      tags: [configs]
+      summary: Create a detection configuration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DetectionConfigInput"
+      responses:
+        "201":
+          description: Config created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DetectionConfig"
+
+  /configs/{id}:
+    get:
+      operationId: getConfig
+      tags: [configs]
+      summary: Get a configuration by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Configuration details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DetectionConfig"
+        "404":
+          description: Config not found
+    patch:
+      operationId: updateConfig
+      tags: [configs]
+      summary: Update a detection configuration
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DetectionConfigUpdate"
+      responses:
+        "200":
+          description: Updated configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DetectionConfig"
+        "404":
+          description: Config not found
+    delete:
+      operationId: deleteConfig
+      tags: [configs]
+      summary: Delete a configuration
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Config deleted
+        "404":
+          description: Config not found
+
+  /stats/summary:
+    get:
+      operationId: getStatsSummary
+      tags: [stats]
+      summary: Get dashboard summary stats
+      responses:
+        "200":
+          description: Summary statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsSummary"
+
+  /stats/recent:
+    get:
+      operationId: getRecentScans
+      tags: [stats]
+      summary: Get recent scan activity
+      responses:
+        "200":
+          description: Recent scans
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Scan"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +267,131 @@ components:
       required:
         - status
 
+    Scan:
+      type: object
+      required: [id, status, createdAt]
+      properties:
+        id:
+          type: integer
+        imageUrl:
+          type: ["string", "null"]
+        imageBase64:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [pending, processing, completed, failed]
+        profileCount:
+          type: ["integer", "null"]
+        profileType:
+          type: ["string", "null"]
+        confidence:
+          type: ["number", "null"]
+        notes:
+          type: ["string", "null"]
+        aiAnalysis:
+          type: ["string", "null"]
+        configId:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    ScanInput:
+      type: object
+      required: [imageBase64]
+      properties:
+        imageBase64:
+          type: string
+          description: Base64-encoded image data
+        imageUrl:
+          type: string
+        profileType:
+          type: string
+          description: Expected profile type (e.g. T-section, U-channel, hollow tube)
+        notes:
+          type: string
+        configId:
+          type: integer
+
+    DetectionConfig:
+      type: object
+      required: [id, name, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: ["string", "null"]
+        profileType:
+          type: ["string", "null"]
+        sensitivity:
+          type: number
+          description: Detection sensitivity 0-1
+        minConfidence:
+          type: number
+          description: Minimum confidence threshold 0-1
+        extraPrompt:
+          type: ["string", "null"]
+          description: Extra instructions to guide the AI model
+        isDefault:
+          type: boolean
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    DetectionConfigInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        profileType:
+          type: string
+        sensitivity:
+          type: number
+        minConfidence:
+          type: number
+        extraPrompt:
+          type: string
+        isDefault:
+          type: boolean
+
+    DetectionConfigUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        profileType:
+          type: string
+        sensitivity:
+          type: number
+        minConfidence:
+          type: number
+        extraPrompt:
+          type: string
+        isDefault:
+          type: boolean
+
+    StatsSummary:
+      type: object
+      required: [totalScans, completedScans, failedScans, totalProfilesCounted, avgConfidence, todayScans]
+      properties:
+        totalScans:
+          type: integer
+        completedScans:
+          type: integer
+        failedScans:
+          type: integer
+        totalProfilesCounted:
+          type: integer
+        avgConfidence:
+          type: number
+        todayScans:
+          type: integer
